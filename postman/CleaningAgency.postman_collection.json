@@ -1,0 +1,183 @@
+{
+  "info": {
+    "_postman_id": "cleaning-agency-orders",
+    "name": "Клининговое агентство — заказы на уборку",
+    "description": "Коллекция запросов для API клинингового агентства. Запустите сервер (npm start), переменная baseUrl по умолчанию http://localhost:3001. Порядок: Health → Тарифы (список/создать/изменить/удалить) → Заказы (создать/статус/фильтр по дате/отмена).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3001",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] }
+      }
+    },
+    {
+      "name": "1. Список тарифов",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Список тарифов получен', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.response.to.be.json;",
+              "    pm.expect(pm.response.json().length).to.be.greaterThan(0);",
+              "    pm.globals.set('tariff_id', pm.response.json()[0].id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/tariffs", "host": ["{{baseUrl}}"], "path": ["api", "tariffs"] }
+      }
+    },
+    {
+      "name": "2. Создать тариф",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Тариф создан', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.globals.set('created_tariff_id', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Чистка мебели\",\n  \"price\": 5000,\n  \"hours\": 4\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/tariffs", "host": ["{{baseUrl}}"], "path": ["api", "tariffs"] }
+      }
+    },
+    {
+      "name": "3. Обновить тариф",
+      "request": {
+        "method": "PUT",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"price\": 5500,\n  \"hours\": 5\n}" },
+        "url": { "raw": "{{baseUrl}}/api/tariffs/{{created_tariff_id}}", "host": ["{{baseUrl}}"], "path": ["api", "tariffs", "{{created_tariff_id}}"] }
+      }
+    },
+    {
+      "name": "4. Создать заказ (успех)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Заказ создан', function () {",
+              "    pm.response.to.have.status(201);",
+              "    pm.globals.set('order_id', pm.response.json().id);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client_name\": \"Ирина\",\n  \"client_phone\": \"+7 999 123-45-67\",\n  \"address\": \"ул. Ленина, 12, кв. 34\",\n  \"tariff_id\": {{tariff_id}},\n  \"due_date\": \"2026-12-05\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "5. Создать заказ (без адреса → 400)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Заказ без адреса отклонён', function () {",
+              "    pm.response.to.have.status(400);",
+              "    pm.expect(pm.response.json().error).to.include('Адрес');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client_name\": \"Борис\",\n  \"tariff_id\": {{tariff_id}},\n  \"due_date\": \"2026-12-05\"\n}"
+        },
+        "url": { "raw": "{{baseUrl}}/api/orders", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "6. Изменить статус заказа",
+      "request": {
+        "method": "PATCH",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{\n  \"status\": \"in_progress\"\n}" },
+        "url": { "raw": "{{baseUrl}}/api/orders/{{order_id}}/status", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{order_id}}", "status"] }
+      }
+    },
+    {
+      "name": "7. Фильтр заказов по дате",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/orders?date=2026-12-05", "host": ["{{baseUrl}}"], "path": ["api", "orders"] }
+      }
+    },
+    {
+      "name": "8. Отменить заказ",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Заказ отменён', function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().status).to.eql('cancelled');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/orders/{{order_id}}", "host": ["{{baseUrl}}"], "path": ["api", "orders", "{{order_id}}"] }
+      }
+    },
+    {
+      "name": "9. Удалить тариф (204)",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": { "raw": "{{baseUrl}}/api/tariffs/{{created_tariff_id}}", "host": ["{{baseUrl}}"], "path": ["api", "tariffs", "{{created_tariff_id}}"] }
+      }
+    }
+  ]
+}

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Клининговое агентство — заказы</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      margin: 0; background: #f2f7f6; color: #26332f;
+    }
+    header { background: #0e7c66; color: #fff; padding: 18px 24px; }
+    header h1 { margin: 0; font-size: 22px; }
+    main { max-width: 1000px; margin: 24px auto; padding: 0 16px; display: grid; gap: 24px; }
+    section { background: #fff; border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+    h2 { margin-top: 0; font-size: 18px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+    label { display: flex; flex-direction: column; font-size: 13px; gap: 4px; flex: 1; min-width: 160px; }
+    input, select, button { padding: 9px 12px; border-radius: 8px; border: 1px solid #c4dcd5; font-size: 14px; }
+    input:focus, select:focus { outline: 2px solid #7fc5b5; }
+    button { background: #0e7c66; color: #fff; border: none; cursor: pointer; font-weight: 600; }
+    button:hover { background: #0f9c80; }
+    button.secondary { background: #eee; color: #26332f; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid #e4f0ed; }
+    th { color: #44917e; font-size: 13px; }
+    .badge { padding: 2px 8px; border-radius: 20px; font-size: 12px; background: #e7f5e9; color: #2e7d32; }
+    .badge.cancelled { background: #fbe9e9; color: #c62828; }
+    .badge.new { background: #e3f2fd; color: #1565c0; }
+    .badge.in_progress { background: #fff3e0; color: #e65100; }
+    .badge.done { background: #e7f5e9; color: #2e7d32; }
+    .error { color: #c62828; font-size: 13px; margin-top: 8px; }
+    .ok { color: #2e7d32; font-size: 13px; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header><h1>🧹 Клининговое агентство — управление заказами</h1></header>
+  <main>
+    <section>
+      <h2>Новый заказ</h2>
+      <div class="row">
+        <label>Имя клиента<input id="client_name" placeholder="Ирина" /></label>
+        <label>Телефон<input id="client_phone" placeholder="+7 999 123-45-67" /></label>
+      </div>
+      <div class="row">
+        <label>Адрес<input id="address" placeholder="ул. Ленина, 12, кв. 34" /></label>
+      </div>
+      <div class="row">
+        <label>Тариф<select id="tariff_id"></select></label>
+        <label>Дата выполнения (YYYY-MM-DD)<input id="due_date" placeholder="2026-12-05" /></label>
+      </div>
+      <button onclick="createOrder()">Создать заказ</button>
+      <div id="order_msg"></div>
+    </section>
+
+    <section>
+      <h2>Тарифы</h2>
+      <div class="row">
+        <label>Название<input id="t_name" placeholder="Генеральная уборка" /></label>
+        <label>Цена (₽)<input id="t_price" type="number" min="0" placeholder="7000" /></label>
+        <label>Часы<input id="t_hours" type="number" min="1" value="2" /></label>
+        <button onclick="addTariff()">Добавить тариф</button>
+      </div>
+      <table><thead><tr><th>Название</th><th>Цена</th><th>Часы</th><th></th></tr></thead>
+      <tbody id="tariffs_body"></tbody></table>
+      <div id="tariff_msg"></div>
+    </section>
+
+    <section>
+      <h2>Заказы на завтра</h2>
+      <table><thead><tr><th>Клиент</th><th>Адрес</th><th>Тариф</th><th>Дата</th><th>Статус</th><th></th></tr></thead>
+      <tbody id="orders_body"></tbody></table>
+    </section>
+  </main>
+
+  <script>
+    async function api(url, method = 'GET', body = null) {
+      const opts = { method, headers: { 'Content-Type': 'application/json' } };
+      if (body) opts.body = JSON.stringify(body);
+      const res = await fetch(url, opts);
+      if (res.status === 204) return null;
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error((data && data.error) || 'Ошибка сервера');
+      return data;
+    }
+
+    async function loadTariffs() {
+      const tariffs = await api('/api/tariffs');
+      const sel = document.getElementById('tariff_id');
+      sel.innerHTML = tariffs
+        .map((t) => `<option value="${t.id}">${t.name} — ${t.price}₽ (${t.hours} ч)</option>`)
+        .join('');
+      document.getElementById('tariffs_body').innerHTML = tariffs
+        .map((t) => `<tr>
+          <td>${t.name}</td><td>${t.price}₽</td><td>${t.hours} ч</td>
+          <td><button class="secondary" onclick="deleteTariff(${t.id})">Удалить</button></td></tr>`)
+        .join('');
+    }
+
+    function tomorrowStr() {
+      const d = new Date();
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    const statusLabel = { new: 'Новый', in_progress: 'В работе', done: 'Готово', cancelled: 'Отменён' };
+
+    async function loadOrders() {
+      const rows = await api(`/api/orders?date=${tomorrowStr()}`);
+      document.getElementById('orders_body').innerHTML = rows
+        .map((o) => `<tr>
+          <td>${o.client_name}${o.client_phone ? '<br><small>' + o.client_phone + '</small>' : ''}</td>
+          <td>${o.address}</td><td>${o.tariff_name}</td><td>${o.due_date}</td>
+          <td><span class="badge ${o.status}">${statusLabel[o.status] || o.status}</span></td>
+          <td>${o.status === 'new' ? `<button class="secondary" onclick="startOrder(${o.id})">В работу</button>` : ''}
+              ${o.status !== 'cancelled' && o.status !== 'done' ? `<button class="secondary" onclick="cancelOrder(${o.id})">Отмена</button>` : ''}</td></tr>`)
+        .join('');
+    }
+
+    function show(el, text, cls) {
+      document.getElementById(el).textContent = text;
+      document.getElementById(el).className = cls;
+    }
+
+    async function createOrder() {
+      try {
+        await api('/api/orders', 'POST', {
+          client_name: document.getElementById('client_name').value,
+          client_phone: document.getElementById('client_phone').value,
+          address: document.getElementById('address').value,
+          tariff_id: Number(document.getElementById('tariff_id').value),
+          due_date: document.getElementById('due_date').value,
+        });
+        show('order_msg', 'Заказ создан!', 'ok');
+        loadOrders();
+      } catch (e) { show('order_msg', e.message, 'error'); }
+    }
+
+    async function startOrder(id) {
+      await api(`/api/orders/${id}/status`, 'PATCH', { status: 'in_progress' });
+      loadOrders();
+    }
+
+    async function cancelOrder(id) {
+      await api(`/api/orders/${id}`, 'DELETE');
+      loadOrders();
+    }
+
+    async function addTariff() {
+      try {
+        await api('/api/tariffs', 'POST', {
+          name: document.getElementById('t_name').value,
+          price: Number(document.getElementById('t_price').value),
+          hours: Number(document.getElementById('t_hours').value),
+        });
+        show('tariff_msg', 'Тариф добавлен!', 'ok');
+        loadTariffs();
+      } catch (e) { show('tariff_msg', e.message, 'error'); }
+    }
+
+    async function deleteTariff(id) {
+      await api(`/api/tariffs/${id}`, 'DELETE');
+      loadTariffs();
+    }
+
+    (async function init() {
+      try {
+        await loadTariffs();
+        await loadOrders();
+      } catch (e) {
+        document.body.insertAdjacentHTML('afterbegin', `<div class="error" style="padding:12px">${e.message}</div>`);
+      }
+    })();
+  </script>
+</body>
+</html>

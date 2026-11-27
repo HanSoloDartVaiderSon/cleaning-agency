@@ -1,0 +1,28 @@
+{
+  "name": "cleaning-agency-app",
+  "version": "1.0.0",
+  "description": "Приложение для цифровизации процессов клинингового агентства: тарифы на уборку, заказы с адресом, расписание и статусы",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "migrate": "node src/db.js",
+    "test": "jest --forceExit"
+  },
+  "keywords": [
+    "cleaning",
+    "booking",
+    "agency",
+    "express",
+    "sqlite"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "better-sqlite3": "^11.3.0",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0"
+  }
+}
